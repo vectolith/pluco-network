@@ -190,4 +190,58 @@ contract VectolithMarketplaceV2Test is Test {
             LIST_PRICE
         );
     }
+
+    function test_RevertWhen_SellerTransfersTokenAfterListing() public {
+        uint256 listingId = _list();
+        address newOwner = makeAddr("newOwner");
+        vm.prank(seller);
+        art.transferFrom(seller, newOwner, 1);
+        vm.prank(buyer);
+        vm.expectRevert(VectolithMarketplaceV2.NotOwnerOfToken.selector);
+        market.buy{value: LIST_PRICE}(listingId);
+        (,,,, bool active) = market.listings(listingId);
+        assertTrue(active);
+        assertEq(art.ownerOf(1), newOwner);
+    }
+
+    function test_RevertWhen_SellerRevokesApprovalAfterListing() public {
+        uint256 listingId = _list();
+        vm.prank(seller);
+        art.setApprovalForAll(address(market), false);
+        vm.prank(buyer);
+        vm.expectRevert();
+        market.buy{value: LIST_PRICE}(listingId);
+        (,,,, bool active) = market.listings(listingId);
+        assertTrue(active);
+        assertEq(market.credits(seller), 0);
+        assertEq(market.credits(treasury), 0);
+    }
+
+    function test_RelistingClosesPreviousListingAndUpdatesActivePointer() public {
+        uint256 first = _list();
+        vm.prank(seller);
+        uint256 second = market.list(address(art), 1, 2 ether);
+        (,,,, bool firstActive) = market.listings(first);
+        (,,,, bool secondActive) = market.listings(second);
+        assertFalse(firstActive);
+        assertTrue(secondActive);
+        assertEq(market.activeListing(address(art), 1), second + 1);
+        vm.prank(buyer);
+        vm.expectRevert(VectolithMarketplaceV2.Inactive.selector);
+        market.buy{value: LIST_PRICE}(first);
+    }
+
+    function test_PriceUpdateAndCancelLifecycle() public {
+        uint256 listingId = _list();
+        vm.prank(seller);
+        market.updatePrice(listingId, 2 ether);
+        (,,,uint256 updatedPrice,bool active) = market.listings(listingId);
+        assertEq(updatedPrice, 2 ether);
+        assertTrue(active);
+        vm.prank(seller);
+        market.cancel(listingId);
+        (,,,, active) = market.listings(listingId);
+        assertFalse(active);
+        assertEq(market.activeListing(address(art), 1), 0);
+    }
 }
