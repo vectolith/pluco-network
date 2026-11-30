@@ -3,7 +3,7 @@
 /** On-chain listing explorer with purchase and seller management controls. */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BrowserProvider, Interface, parseEther } from "ethers";
+import { BrowserProvider, Contract, Interface, parseEther } from "ethers";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { ChainListing, readListings, shortAddress } from "@/lib/onchain";
 import { useWallet } from "@/components/wallet-provider";
@@ -42,6 +42,12 @@ export function LiveListings({ max = 24, filter = "All" }: { max?: number; filte
       await switchChain(BASE_MAINNET);
       const wallet = new BrowserProvider(provider as never);
       const signer = await wallet.getSigner();
+      if (method === "buy") {
+        if (!config.registry) throw new Error("Registry configuration unavailable. Purchase aborted.");
+        const registry = new Contract(config.registry, ["function isActive(address collection) view returns (bool)"], wallet);
+        const active = await registry.isActive(row.collection);
+        if (!active) throw new Error("Collection is delisted in the registry. Purchase aborted. V1 does not enforce this on-chain.");
+      }
       const iface = marketInterface;
       const args = method === "updatePrice" ? [row.listingId, parseEther(price ?? "0")] : [row.listingId];
       const data = iface.encodeFunctionData(method, args as never[]);
