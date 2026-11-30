@@ -310,8 +310,6 @@ contract VectolithMarketplaceTest is Test {
         );
         assertEq(address(market).balance, price);
     }
-}
-
 
     /// @notice Documents the V1 royalty/fee underflow boundary: V1 caps royalties
     /// to the gross price, then subtracts the fee, so a full-price royalty bricks sales.
@@ -340,3 +338,5 @@ contract VectolithMarketplaceTest is Test {
         assertEq(market.credits(seller), 0);
         assertEq(market.credits(treasury), 0);
     }
+
+}
