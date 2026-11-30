@@ -188,13 +188,13 @@ export async function readListings(max = 24): Promise<ReadResult<ChainListing[]>
     }
 
     const registry = config.registry ? new Contract(config.registry, REGISTRY_ABI, getProvider()) : null;
-    const listings = await Promise.all(
+    const resolved = await Promise.all(
       active.map(async (row) => {
         const token = new Contract(row.collection, TOKEN_ABI, getProvider());
         const [collectionInfo, uri] = await Promise.all([
           registry
-            ? (registry.get(row.collection) as Promise<{ name: string; category: string }>).then((c) => ({ name: c.name, category: c.category })).catch(() => ({ name: "", category: "" }))
-            : Promise.resolve({ name: "", category: "" }),
+            ? (registry.get(row.collection) as Promise<{ name: string; category: string; active: boolean }>).then((c) => ({ name: c.name, category: c.category, active: c.active })).catch(() => ({ name: "", category: "", active: true }))
+            : Promise.resolve({ name: "", category: "", active: true }),
           token.tokenURI(row.tokenId).catch(() => ""),
         ]);
         return {
@@ -207,9 +207,11 @@ export async function readListings(max = 24): Promise<ReadResult<ChainListing[]>
           priceWei: row.price.toString(),
           priceEth: formatEther(row.price),
           tokenURI: String(uri ?? ""),
-        } satisfies ChainListing;
+          registryActive: collectionInfo.active,
+        };
       }),
     );
+    const listings = resolved.filter((row) => row.registryActive).map(({ registryActive: _registryActive, ...row }) => row);
 
     return { data: listings, error: null, configured: true };
   } catch (err) {
