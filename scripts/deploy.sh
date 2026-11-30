@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-BASE_PATH="${NEXT_PUBLIC_BASE_PATH:-/vectolith}"
+BASE_PATH="${NEXT_PUBLIC_BASE_PATH:-/pluco-network}"
 echo "Building with base path $BASE_PATH"
 rm -rf .next out
 NEXT_PUBLIC_BASE_PATH="$BASE_PATH" npm run build
