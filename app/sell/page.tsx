@@ -21,8 +21,8 @@ export default function SellPage() {
   async function list() {
     if (!account || !provider) { setStatus("Connect a wallet first."); return; }
     if (!/^0x[0-9a-fA-F]{40}$/.test(collection)) { setStatus("Enter a valid collection address."); return; }
-    if (!/^\\d+$/.test(tokenId) || BigInt(tokenId) <= 0n) { setStatus("Enter a valid token ID."); return; }
-    try { if (!price.trim() || parseEther(price) <= 0n) { setStatus("Enter a price greater than zero."); return; } } catch { setStatus("Enter a valid ETH price."); return; }
+    if (!/^\\d+$/.test(tokenId) || BigInt(tokenId) <= BigInt(0)) { setStatus("Enter a valid token ID."); return; }
+    try { if (!price.trim() || parseEther(price) <= BigInt(0)) { setStatus("Enter a price greater than zero."); return; } } catch { setStatus("Enter a valid ETH price."); return; }
     setBusy(true); setStatus("");
     try {
       const config = await loadChainConfig();
