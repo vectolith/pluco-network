@@ -250,13 +250,13 @@ contract VectolithRegistryTest is Test {
         assertEq(community.ownerOf(1), unrelated);
     }
 
-    /// @notice A collection exposing owner() but returning zero is still accepted
-    /// by the current try/catch registration logic when caller differs from zero.
-    function test_RegistrationOwnerlessOrZeroOwnerSemanticsAreExplicit() public {
+    /// @notice owner() returning zero is treated as a successful ownership call,
+    /// so nonzero callers cannot register the collection.
+    function test_RevertWhen_OwnableCollectionReturnsZeroOwner() public {
         ZeroOwnerERC721 collectionWithZeroOwner = new ZeroOwnerERC721();
         vm.prank(stranger);
+        vm.expectRevert(VectolithRegistry.NotArtist.selector);
         registry.register(address(collectionWithZeroOwner), "Zero owner", "Community", "");
-        assertEq(registry.artistOf(address(collectionWithZeroOwner)), stranger);
     }
 
 }
