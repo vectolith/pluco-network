@@ -25,6 +25,13 @@ contract NotAToken {
     }
 }
 
+
+
+contract ZeroOwnerERC721 {
+    function supportsInterface(bytes4 id) external pure returns (bool) { return id == 0x80ac58cd; }
+    function owner() external pure returns (address) { return address(0); }
+}
+
 contract VectolithRegistryTest is Test {
     VectolithRegistry internal registry;
     VectolithOriginals internal collection;
@@ -229,4 +236,27 @@ contract VectolithRegistryTest is Test {
         assertFalse(registry.isActive(address(0xdead)));
         assertFalse(registry.isRegistered(address(0xdead)));
     }
+
+
+    /// @notice Registration of owner()-less collections is index attribution,
+    /// not proof that the caller created, owns, or controls the NFT collection.
+    function test_RegistrationOfOwnerlessCollectionDoesNotProveOwnership() public {
+        NoOwnerERC721 community = new NoOwnerERC721();
+        address unrelated = makeAddr("unrelated-holder");
+        community.mint(unrelated);
+        vm.prank(stranger);
+        registry.register(address(community), "Unverified", "Community", "");
+        assertEq(registry.artistOf(address(community)), stranger);
+        assertEq(community.ownerOf(1), unrelated);
+    }
+
+    /// @notice owner() returning zero is treated as a successful ownership call,
+    /// so nonzero callers cannot register the collection.
+    function test_RevertWhen_OwnableCollectionReturnsZeroOwner() public {
+        ZeroOwnerERC721 collectionWithZeroOwner = new ZeroOwnerERC721();
+        vm.prank(stranger);
+        vm.expectRevert(VectolithRegistry.NotArtist.selector);
+        registry.register(address(collectionWithZeroOwner), "Zero owner", "Community", "");
+    }
+
 }

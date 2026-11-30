@@ -310,4 +310,33 @@ contract VectolithMarketplaceTest is Test {
         );
         assertEq(address(market).balance, price);
     }
+
+    /// @notice Documents the V1 royalty/fee underflow boundary: V1 caps royalties
+    /// to the gross price, then subtracts the fee, so a full-price royalty bricks sales.
+    /// V2 is the separately deployed successor that reserves the fee first.
+    function test_V1_RevertsWhen_RoyaltyConsumesEntirePriceAndFeeIsNonzero() public {
+        vm.prank(artist);
+        art.setDefaultRoyalty(artist, 10_000);
+        vm.prank(seller);
+        uint256 id = market.list(address(art), 1, LIST_PRICE);
+        vm.prank(buyer);
+        vm.expectRevert(abi.encodeWithSignature("Panic(uint256)", 0x11));
+        market.buy{value: LIST_PRICE}(id);
+    }
+
+    /// @notice With a zero protocol fee, a royalty capped to the price is valid
+    /// arithmetic in V1, leaving the seller with zero proceeds.
+    function test_V1_FullPriceRoyaltyWithZeroFeeDoesNotUnderflow() public {
+        market.setFee(0);
+        vm.prank(artist);
+        art.setDefaultRoyalty(artist, 10_000);
+        vm.prank(seller);
+        uint256 id = market.list(address(art), 1, LIST_PRICE);
+        vm.prank(buyer);
+        market.buy{value: LIST_PRICE}(id);
+        assertEq(market.credits(artist), LIST_PRICE);
+        assertEq(market.credits(seller), 0);
+        assertEq(market.credits(treasury), 0);
+    }
+
 }
