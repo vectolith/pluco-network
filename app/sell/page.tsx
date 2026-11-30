@@ -39,13 +39,15 @@ export default function SellPage() {
       setStatus("Approve the marketplace in your wallet…");
       const approval = await nft.approve(config.marketplace, BigInt(tokenId));
       setStatus("Approval submitted: " + approval.hash);
-      await approval.wait();
+      const approvalReceipt = await approval.wait();
+      if (!approvalReceipt || approvalReceipt.status !== 1) throw new Error("Approval transaction was not confirmed successfully.");
       setStatus("Simulating listing…");
       await market.list.staticCall(collection, BigInt(tokenId), parseEther(price));
       setStatus("Confirm listing in your wallet…");
       const tx = await market.list(collection, BigInt(tokenId), parseEther(price));
       setStatus("Listing transaction submitted: " + tx.hash);
-      await tx.wait();
+      const listingReceipt = await tx.wait();
+      if (!listingReceipt || listingReceipt.status !== 1) throw new Error("Listing transaction was not confirmed successfully.");
       setStatus("Listing confirmed. View it in the marketplace.");
     } catch (err) {
       const code = (err as { code?: number }).code;
