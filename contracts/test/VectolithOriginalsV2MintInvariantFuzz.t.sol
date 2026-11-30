@@ -19,7 +19,8 @@ contract OriginalsV2MintInvariantFuzzTest is Test {
     function testFuzz_MintCountAndWalletCap(uint8 rawCount) public {
         uint256 count = bound(uint256(rawCount), 1, 3);
         address buyer = makeAddr("fuzzBuyer");
-        vm.deal(buyer, count * 0.01 ether);
+        // Fund the expected successful mints and the additional cap-check attempt.
+        vm.deal(buyer, (count + 1) * 0.01 ether);
         for (uint256 i; i < count; ++i) {
             vm.prank(buyer);
             collection.mint{value: 0.01 ether}("ipfs://invariant");
