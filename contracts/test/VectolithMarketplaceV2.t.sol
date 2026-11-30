@@ -2,7 +2,8 @@
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
-import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";\nimport {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
+import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
+import {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
 import {VectolithRegistry} from "../src/VectolithRegistry.sol";
 import {VectolithMarketplaceV2} from "../src/VectolithMarketplaceV2.sol";
 import {VectolithOriginals} from "../src/VectolithOriginals.sol";
@@ -27,7 +28,8 @@ contract ReentrantMarketplaceBuyer is IERC721Receiver {
         return IERC721Receiver.onERC721Received.selector;
     }
 }
-\ncontract VectolithMarketplaceV2Test is Test {
+
+contract VectolithMarketplaceV2Test is Test {
     VectolithRegistry internal registry;
     VectolithMarketplaceV2 internal market;
     VectolithOriginals internal art;
