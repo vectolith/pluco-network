@@ -88,14 +88,14 @@ Wallet connection supports account and network management. The seller and buyer 
 
 ## Requirements
 
-- Node.js 20 or newer (see `.nvmrc`; CI runs Node 20)
-- npm 10 or newer
+- Node.js version specified in `.nvmrc` (CI uses the pinned version)
+- npm version compatible with the Node.js version specified in `.nvmrc`
 
 ## Local development
 
 ```sh
-git clone https://github.com/vectolith/vectolith.git
-cd vectolith
+git clone https://github.com/vectolith/pluco-network.git
+cd pluco-network
 npm ci        # exact versions from package-lock.json
 npm run dev   # http://localhost:3000
 ```
