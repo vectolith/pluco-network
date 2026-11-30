@@ -63,6 +63,7 @@ export type ChainListing = {
   seller: string;
   collection: string;
   collectionName: string;
+  category: string;
   tokenId: number;
   priceWei: string;
   priceEth: string;
@@ -187,17 +188,18 @@ export async function readListings(max = 24): Promise<ReadResult<ChainListing[]>
     const listings = await Promise.all(
       active.map(async (row) => {
         const token = new Contract(row.collection, TOKEN_ABI, getProvider());
-        const [name, uri] = await Promise.all([
+        const [collectionInfo, uri] = await Promise.all([
           registry
-            ? (registry.get(row.collection) as Promise<{ name: string }>).then((c) => c.name).catch(() => "")
-            : Promise.resolve(""),
+            ? (registry.get(row.collection) as Promise<{ name: string; category: string }>).then((c) => ({ name: c.name, category: c.category })).catch(() => ({ name: "", category: "" }))
+            : Promise.resolve({ name: "", category: "" }),
           token.tokenURI(row.tokenId).catch(() => ""),
         ]);
         return {
           listingId: row.id,
           seller: row.seller,
           collection: row.collection,
-          collectionName: name || `${row.collection.slice(0, 6)}…${row.collection.slice(-4)}`,
+          collectionName: collectionInfo.name || `${row.collection.slice(0, 6)}…${row.collection.slice(-4)}`,
+          category: collectionInfo.category,
           tokenId: row.tokenId,
           priceWei: row.price.toString(),
           priceEth: formatEther(row.price),
