@@ -1,4 +1,4 @@
 :HL["/pluco-network/_next/static/chunks/0je60gn9jabd2.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"jtjcjXxjPUuyLwC95NDQm","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"nCGXuhjNd3AhpwNv7ZJvt","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
