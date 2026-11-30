@@ -19,7 +19,7 @@ export default function MarketplacePage() {
           <Button href="/mint">Mint a piece</Button>
           <Button href="/protocol" variant="secondary">Protocol status</Button>
         </div>
-      </section>>
+      </section>
     </main>
   );
 }
