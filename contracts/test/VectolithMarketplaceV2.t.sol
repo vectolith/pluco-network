@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
-import {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
+import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";\nimport {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
 import {VectolithRegistry} from "../src/VectolithRegistry.sol";
 import {VectolithMarketplaceV2} from "../src/VectolithMarketplaceV2.sol";
 import {VectolithOriginals} from "../src/VectolithOriginals.sol";
@@ -13,7 +13,21 @@ contract NonReceiverMarketplaceBuyer {
     }
 }
 
-contract VectolithMarketplaceV2Test is Test {
+
+contract ReentrantMarketplaceBuyer is IERC721Receiver {
+    VectolithMarketplaceV2 public market;
+    uint256 public listingId;
+    bool public attempted;
+    bool public reentrySucceeded;
+    function configure(VectolithMarketplaceV2 market_, uint256 listingId_) external { market=market_; listingId=listingId_; }
+    function buy() external payable { market.buy{value:msg.value}(listingId); }
+    function onERC721Received(address,address,uint256,bytes calldata) external returns(bytes4) {
+        attempted=true;
+        (reentrySucceeded,) = address(market).call(abi.encodeWithSelector(market.buy.selector, listingId));
+        return IERC721Receiver.onERC721Received.selector;
+    }
+}
+\ncontract VectolithMarketplaceV2Test is Test {
     VectolithRegistry internal registry;
     VectolithMarketplaceV2 internal market;
     VectolithOriginals internal art;
@@ -243,5 +257,22 @@ contract VectolithMarketplaceV2Test is Test {
         (,,,, active) = market.listings(listingId);
         assertFalse(active);
         assertEq(market.activeListing(address(art), 1), 0);
+    }
+
+    function test_CallbackBuyerCannotReenterSameListingAndCreditsConservePrice() public {
+        uint256 listingId = _list();
+        ReentrantMarketplaceBuyer receiver = new ReentrantMarketplaceBuyer();
+        receiver.configure(market, listingId);
+        vm.deal(address(receiver), LIST_PRICE);
+        receiver.buy{value: LIST_PRICE}();
+        assertTrue(receiver.attempted());
+        assertFalse(receiver.reentrySucceeded());
+        assertEq(art.ownerOf(1), address(receiver));
+        uint256 royalty = (LIST_PRICE * 750) / 10_000;
+        uint256 fee = (LIST_PRICE * MARKET_FEE_BPS) / 10_000;
+        assertEq(market.credits(artist), royalty);
+        assertEq(market.credits(treasury), fee);
+        assertEq(market.credits(seller), LIST_PRICE - royalty - fee);
+        assertEq(market.credits(artist)+market.credits(treasury)+market.credits(seller),LIST_PRICE);
     }
 }
