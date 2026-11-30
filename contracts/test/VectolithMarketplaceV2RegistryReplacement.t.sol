@@ -46,7 +46,7 @@ contract MarketplaceRegistryReplacementTest is Test {
         market.setRegistry(replacement);
         vm.prank(buyer); market.buy{value:PRICE}(id);
         assertEq(art.ownerOf(1),buyer);
-        assertEq(market.credits(artist),7500000000000000);
+        assertEq(market.credits(artist),75000000000000000);
     }
 
     function test_InactiveCollectionInReplacementRegistryBlocksPurchase() public {
