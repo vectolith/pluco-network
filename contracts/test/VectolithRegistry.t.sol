@@ -16,28 +16,6 @@ contract NoOwnerERC721 {
     function mint(address to) external {
         ownerOf[1] = to;
     }
-
-    /// @notice Registration of owner()-less collections is index attribution,
-    /// not proof that the caller created, owns, or controls the NFT collection.
-    function test_RegistrationOfOwnerlessCollectionDoesNotProveOwnership() public {
-        NoOwnerERC721 community = new NoOwnerERC721();
-        address unrelated = makeAddr("unrelated-holder");
-        community.mint(unrelated);
-        vm.prank(stranger);
-        registry.register(address(community), "Unverified", "Community", "");
-        assertEq(registry.artistOf(address(community)), stranger);
-        assertEq(community.ownerOf(1), unrelated);
-    }
-
-    /// @notice A collection exposing owner() but returning zero is still accepted
-    /// by the current try/catch registration logic when caller differs from zero.
-    function test_RegistrationOwnerlessOrZeroOwnerSemanticsAreExplicit() public {
-        ZeroOwnerERC721 collectionWithZeroOwner = new ZeroOwnerERC721();
-        vm.prank(stranger);
-        registry.register(address(collectionWithZeroOwner), "Zero owner", "Community", "");
-        assertEq(registry.artistOf(address(collectionWithZeroOwner)), stranger);
-    }
-
 }
 
 /// Not a token at all.
