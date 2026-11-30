@@ -58,7 +58,7 @@ the sale split always sums to the price. CI runs the Foundry suite and the publi
 
 ## Deployed V1 and successor proposals
 
-The configured Base contracts are the immutable V1 deployment. Keep the V1 source and deployment manifest aligned with the verified on-chain runtime; do not edit deployed V1 source in place. Security hardening and feature changes belong in separately versioned successor contracts. V2 marketplace and originals proposals are maintained separately and are not deployed or enabled by this repository's current frontend configuration. The V2 suite adds 10 marketplace cases and 16 originals cases for royalty/fee boundaries, malformed royalty interfaces, safe NFT delivery, zero-address controls, pull-payment accounting and provenance immutability. The V2 suite adds 10 marketplace cases and 16 originals cases for royalty/fee boundaries, malformed royalty interfaces, safe NFT delivery, zero-address controls, pull-payment accounting and provenance immutability.
+The configured Base contracts are the immutable V1 deployment. Keep the V1 source and deployment manifest aligned with the verified on-chain runtime; do not edit deployed V1 source in place. Security hardening and feature changes belong in separately versioned successor contracts. V2 marketplace and originals proposals are maintained separately and are not deployed or enabled by this repository's current frontend configuration. The V2 suite adds 10 marketplace cases and 16 originals cases for royalty/fee boundaries, malformed royalty interfaces, safe NFT delivery, zero-address controls, pull-payment accounting and provenance immutability.
 
 ## Project structure
 
@@ -84,7 +84,7 @@ Foundry is the canonical way to compile, test and deploy; the node scripts in
 - Editorial pages: collections, creators, marketplace, explore, mint, sell, protocol, verification, dashboard, community, brand, about, contact, legal
 - SEO: per-page titles, Open Graph and Twitter metadata, canonical URLs, `sitemap.xml` and `robots.txt`
 
-Wallet connection is read-only: it reports the address, network and balance. The frontend uses the addresses in `public/config.json`, but its wallet connection remains read-only; the presence of a deployment manifest does not establish that the frontend can settle transfers.
+Wallet connection supports account and network management. The seller and buyer workflows include transaction simulation/preflight, approval and settlement submission, confirmation handling, and transaction-status feedback. These frontend flows do not establish independent security of the deployed contracts; see the deployment and contract review notes above.
 
 ## Requirements
 
