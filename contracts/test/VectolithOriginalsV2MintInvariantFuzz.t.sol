@@ -19,8 +19,8 @@ contract OriginalsV2MintInvariantFuzzTest is Test {
     function testFuzz_MintCountAndWalletCap(uint8 rawCount) public {
         uint256 count = bound(uint256(rawCount), 1, 3);
         address buyer = makeAddr("fuzzBuyer");
-        // Fund the expected successful mints and the additional cap-check attempt.
-        vm.deal(buyer, (count + 1) * 0.01 ether);
+        // Fund three successful mints plus the final cap-check attempt.
+        vm.deal(buyer, 4 * 0.01 ether);
         for (uint256 i; i < count; ++i) {
             vm.prank(buyer);
             collection.mint{value: 0.01 ether}("ipfs://invariant");
@@ -28,6 +28,12 @@ contract OriginalsV2MintInvariantFuzzTest is Test {
             assertEq(collection.totalMinted(), i + 1);
             assertEq(collection.ownerOf(i + 1), buyer);
         }
+        for (uint256 i = count; i < 3; ++i) {
+            vm.prank(buyer);
+            collection.mint{value: 0.01 ether}("ipfs://complete-cap");
+            assertEq(collection.mintedBy(buyer), i + 1);
+        }
+        assertEq(collection.mintedBy(buyer), 3);
         vm.prank(buyer);
         vm.expectRevert(VectolithOriginalsV2.WalletLimit.selector);
         collection.mint{value: 0.01 ether}("ipfs://cap");
