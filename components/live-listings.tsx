@@ -42,7 +42,13 @@ export function LiveListings({ max = 24, filter = "All" }: { max?: number; filte
       await switchChain(BASE_MAINNET);
       const wallet = new BrowserProvider(provider as never);
       const signer = await wallet.getSigner();
-      if (method === "buy") {\n        if (!config.registry) throw new Error("Registry configuration unavailable. Purchase aborted.");\n        const registry = new Contract(config.registry, ["function isActive(address collection) view returns (bool)"], wallet);\n        const active = await registry.isActive(row.collection);\n        if (!active) throw new Error("Collection is delisted in the registry. Purchase aborted. V1 does not enforce this on-chain.");\n      }\n      const iface = marketInterface;
+      if (method === "buy") {
+        if (!config.registry) throw new Error("Registry configuration unavailable. Purchase aborted.");
+        const registry = new Contract(config.registry, ["function isActive(address collection) view returns (bool)"], wallet);
+        const active = await registry.isActive(row.collection);
+        if (!active) throw new Error("Collection is delisted in the registry. Purchase aborted. V1 does not enforce this on-chain.");
+      }
+      const iface = marketInterface;
       const args = method === "updatePrice" ? [row.listingId, parseEther(price ?? "0")] : [row.listingId];
       const data = iface.encodeFunctionData(method, args as never[]);
       const value = method === "buy" ? "0x" + BigInt(row.priceWei).toString(16) : "0x0";
