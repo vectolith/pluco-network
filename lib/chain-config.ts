@@ -38,9 +38,9 @@ const FALLBACK: ChainConfig = {
 let cached: Promise<ChainConfig> | null = null;
 
 /**
- * Contract addresses resolve at runtime from /config.json, with build-time env
- * vars taking priority. That means a new deployment only needs that one small
- * file updated — no rebuild, no redeploy of the site.
+ * Runtime /config.json values override build-time fallbacks. This allows a
+ * static deployment to update contract addresses without rebuilding, while
+ * malformed or missing fields safely retain their fallback values.
  */
 export function loadChainConfig(): Promise<ChainConfig> {
   if (cached) return cached;
@@ -52,11 +52,12 @@ export function loadChainConfig(): Promise<ChainConfig> {
       if (!res.ok) return FALLBACK;
       const file = (await res.json()) as Partial<ChainConfig>;
       return {
-        chainId: Number(file.chainId || FALLBACK.chainId),
-        reownProjectId: FALLBACK.reownProjectId || file.reownProjectId || "",
-        originals: FALLBACK.originals || file.originals || "",
-        registry: FALLBACK.registry || file.registry || "",
-        marketplace: FALLBACK.marketplace || file.marketplace || "",
+        chainId: file.chainId === BASE_MAINNET ? BASE_MAINNET : FALLBACK.chainId,
+        reownProjectId: typeof file.reownProjectId === "string" && file.reownProjectId.trim()
+          ? file.reownProjectId : FALLBACK.reownProjectId,
+        originals: isAddress(file.originals) ? file.originals! : FALLBACK.originals,
+        registry: isAddress(file.registry) ? file.registry! : FALLBACK.registry,
+        marketplace: isAddress(file.marketplace) ? file.marketplace! : FALLBACK.marketplace,
       };
     } catch {
       return FALLBACK;
@@ -83,7 +84,7 @@ export function formatEth(wei: bigint): string {
 export function parseEth(value: string): bigint {
   const clean = value.trim();
   if (!clean) return BigInt(0);
-  if (!/^\d*(\.\d*)?$/.test(clean)) throw new Error("Enter an ETH amount like 0.005");
+  if (!/^\\d*(\\.\\d*)?$/.test(clean)) throw new Error("Enter an ETH amount like 0.005");
   const [whole, frac = ""] = clean.split(".");
   const padded = (frac + "0".repeat(18)).slice(0, 18);
   return BigInt((whole || "0") + padded);
