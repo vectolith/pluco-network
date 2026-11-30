@@ -85,6 +85,7 @@ function View() {
         by <span className="font-mono text-[13px] text-paper">{shortAddress(item.artist)}</span>
         {item.symbol ? ` · ${item.symbol}` : ""}
       </p>
+      <div className="mt-5 border border-line bg-surface px-4 py-3 text-xs leading-5 text-body">Registry listing confirms that this contract is registered, not that the artist identity, ownership, artwork authenticity, or collection provenance has been independently verified. Verify contract and artist details independently before interacting.</div>
 
       <dl className="mt-8 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2">
         {[
