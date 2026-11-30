@@ -60,6 +60,10 @@ the sale split always sums to the price. CI runs the Foundry suite and the publi
 
 The configured Base contracts are the immutable V1 deployment. Keep the V1 source and deployment manifest aligned with the verified on-chain runtime; do not edit deployed V1 source in place. Security hardening and feature changes belong in separately versioned successor contracts. V2 marketplace and originals proposals are maintained separately and are not deployed or enabled by this repository's current frontend configuration. The V2 suite adds 10 marketplace cases and 16 originals cases for royalty/fee boundaries, malformed royalty interfaces, safe NFT delivery, zero-address controls, pull-payment accounting and provenance immutability.
 
+## Known V1 marketplace limitations (immutable deployment)
+
+The deployed V1 marketplace is immutable and has two known settlement/control limitations that the separate V2 proposal addresses. First, V1 does not re-check registry activation during purchase, so a collection delisted after a listing is created may still be purchasable through that existing V1 listing; frontend gallery filtering is not an on-chain settlement control. Second, V1 caps EIP-2981 royalties at the gross sale price and then subtracts the protocol fee independently. If the royalty consumes more than the price remaining after the fee, settlement arithmetic reverts and the sale cannot complete. This boundary is covered by a regression test. V2 reserves the protocol fee first and caps royalty against the remainder, and checks registry status at purchase time; V2 is not deployed or enabled. Buyers should verify collection status and the actual deployed contract before transacting. These are documented limitations, not claims of an independent security audit.
+
 ## Project structure
 
 ```
