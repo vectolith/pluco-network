@@ -202,7 +202,15 @@ export default function LaunchPage() {
         params: [{ from: account, to: address, data }],
       })) as string;
       setStatus((open ? "Opening" : "Closing") + " the sale — transaction " + hash.slice(0, 10) + "…");
-      await waitFor(hash);
+      const receipt = await waitFor(hash);
+      if (!receipt) {
+        setStatus("Transaction is still pending or receipt timed out. Verify it on the explorer before assuming the sale state changed.");
+        return;
+      }
+      if (receipt.status !== "0x1") {
+        setStatus("The sale-state transaction failed onchain. The sale state was not updated.");
+        return;
+      }
       setSaleOpen(open);
       setStatus(open ? "Sale is open. The mint page will take payments now." : "Sale closed.");
     } catch (error) {
