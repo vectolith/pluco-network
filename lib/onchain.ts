@@ -172,19 +172,22 @@ export async function readListings(max = 24): Promise<ReadResult<ChainListing[]>
     const total = Number(await market.listingCount());
     if (total === 0) return { data: [], error: null, configured: true };
 
-    const ids: number[] = [];
-    for (let id = total; id > 0 && ids.length < max; id--) ids.push(id);
-
-    const rows = await Promise.all(
-      ids.map(async (id) => {
+    // Inactive listings are common as sellers cancel or replace listings. Scan
+    // backwards in bounded batches until we have enough active rows, rather
+    // than allowing the latest cancelled rows to hide older active listings.
+    const active: { id: number; seller: string; collection: string; tokenId: number; price: bigint }[] = [];
+    const batchSize = 40;
+    for (let end = total; end > 0 && active.length < max; end -= batchSize) {
+      const start = Math.max(1, end - batchSize + 1);
+      const ids = Array.from({ length: end - start + 1 }, (_, i) => end - i);
+      const rows = await Promise.all(ids.map(async (id) => {
         const raw = (await market.listings(id)) as [string, string, bigint, bigint, boolean];
         return { id, seller: raw[0], collection: raw[1], tokenId: Number(raw[2]), price: raw[3], active: raw[4] };
-      }),
-    );
+      }));
+      active.push(...rows.filter((row) => row.active).slice(0, max - active.length));
+    }
 
-    const active = rows.filter((row) => row.active);
     const registry = config.registry ? new Contract(config.registry, REGISTRY_ABI, getProvider()) : null;
-
     const listings = await Promise.all(
       active.map(async (row) => {
         const token = new Contract(row.collection, TOKEN_ABI, getProvider());
