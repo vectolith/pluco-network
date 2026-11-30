@@ -25,7 +25,7 @@ const layers = [
   {
     k: "03",
     t: "Marketplace",
-    d: "Non-custodial settlement. Sellers keep the token and approve the contract. Buyers pay exactly the listed price. Royalties read from EIP-2981 and go to the artist on every resale.",
+    d: "Non-custodial settlement. Sellers keep the token and approve the contract. Buyers pay the listed price. Royalties are optional: the marketplace consults EIP-2981 when a collection supports it, subject to the deployed contract's settlement rules.",
   },
   {
     k: "04",
