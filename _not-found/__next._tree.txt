@@ -1,4 +1,4 @@
-:HL["/pluco-network/_next/static/chunks/0wbq9tx4wldo5.css","style"]
+:HL["/pluco-network/_next/static/chunks/3npmf2oofzty0.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"h7WoZKlrJ6OmuWiju-Bpw","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"Gy4N3NbEvRoboxV6Azicl","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
