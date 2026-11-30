@@ -92,8 +92,26 @@ export default function MintPage() {
         ],
       })) as string;
       setTxHash(hash);
+      setStatus("Transaction submitted. Waiting for confirmation…");
+      let receipt: { status?: string } | null = null;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        receipt = (await provider.request({
+          method: "eth_getTransactionReceipt",
+          params: [hash],
+        })) as { status?: string } | null;
+        if (receipt) break;
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+      }
+      if (!receipt) {
+        setStatus("Transaction is still pending or receipt timed out. Verify it on BaseScan before assuming the mint completed.");
+        return;
+      }
+      if (receipt.status !== "0x1") {
+        setStatus("Mint transaction reverted. The mint was not completed.");
+        return;
+      }
       setUri("");
-      setStatus("Minted. It confirms in a few seconds.");
+      setStatus("Mint confirmed on Base.");
       await readChain();
     } catch (e) {
       const code = (e as { code?: number }).code;
