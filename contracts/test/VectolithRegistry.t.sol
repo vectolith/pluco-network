@@ -258,7 +258,6 @@ contract VectolithRegistryTest is Test {
         assertFalse(registry.isActive(address(0xdead)));
         assertFalse(registry.isRegistered(address(0xdead)));
     }
-}
 
 
     /// @notice Registration of owner()-less collections is index attribution,
@@ -281,3 +280,5 @@ contract VectolithRegistryTest is Test {
         registry.register(address(collectionWithZeroOwner), "Zero owner", "Community", "");
         assertEq(registry.artistOf(address(collectionWithZeroOwner)), stranger);
     }
+
+}
