@@ -18,6 +18,10 @@ contract RecursiveOwnerMintReceiver is IERC721Receiver {
         target.ownerMint(address(this), "ipfs://outer");
     }
 
+    function mintAgain() external {
+        target.ownerMint(address(this), "ipfs://overflow");
+    }
+
     function onERC721Received(address, address, uint256, bytes calldata)
         external returns (bytes4)
     {
