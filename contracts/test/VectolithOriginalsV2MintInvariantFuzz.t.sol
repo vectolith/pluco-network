@@ -35,7 +35,7 @@ contract OriginalsV2MintInvariantFuzzTest is Test {
         }
         assertEq(collection.mintedBy(buyer), 3);
         vm.prank(buyer);
-        vm.expectRevert(VectolithOriginalsV2.WalletLimit.selector);
+        vm.expectRevert(abi.encodeWithSelector(VectolithOriginalsV2.WalletLimit.selector, 3));
         collection.mint{value: 0.01 ether}("ipfs://cap");
     }
 
