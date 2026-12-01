@@ -32,6 +32,10 @@ contract RecursiveProceedsOwner {
         target = target_;
     }
 
+    function openSale() external {
+        target.setSaleOpen(true);
+    }
+
     function withdrawToSelf() external {
         target.withdrawProceeds(payable(address(this)));
     }
@@ -54,7 +58,7 @@ contract OriginalsV2WithdrawalCallbackTest is Test {
         c = new VectolithOriginalsV2(
             "Originals", "VO2", 2, PRICE, 2, owner_, artist, treasury_, 250
         );
-        c.setSaleOpen(true);
+        if (owner_ == address(this)) c.setSaleOpen(true);
     }
 
     function test_CreditWithdrawalCallbackCannotWithdrawRecursively() public {
@@ -78,6 +82,7 @@ contract OriginalsV2WithdrawalCallbackTest is Test {
         RecursiveProceedsOwner ownerReceiver = new RecursiveProceedsOwner();
         VectolithOriginalsV2 c = _collection(address(ownerReceiver), treasury);
         ownerReceiver.setTarget(c);
+        ownerReceiver.openSale();
         vm.deal(buyer, PRICE);
         vm.prank(buyer);
         c.mint{value: PRICE}("ipfs://proceeds");
