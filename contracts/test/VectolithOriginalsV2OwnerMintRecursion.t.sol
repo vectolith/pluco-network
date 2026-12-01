@@ -34,6 +34,6 @@ contract OriginalsV2OwnerMintRecursionTest is Test {
         receiver.mintOne();
 
         vm.expectRevert(VectolithOriginalsV2.SoldOut.selector);
-        collection.ownerMint(address(receiver), "ipfs://overflow");
+        receiver.mintAgain();
     }
 }
