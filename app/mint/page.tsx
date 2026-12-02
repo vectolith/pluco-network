@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
 import { useWallet } from "@/components/wallet-provider";
@@ -27,47 +27,58 @@ export default function MintPage() {
   const [uri, setUri] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [minted, setMinted] = useState<number | null>(null);
-  const [supply, setSupply] = useState<number | null>(null);
-  const [open, setOpen] = useState<boolean | null>(null);
-  const [priceWei, setPriceWei] = useState<bigint>(BigInt(0));
-  const [priceLoaded, setPriceLoaded] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
 
   const contract = config?.originals || "";
   const net = config ? networkFor(config.chainId) : null;
+  const readContext = useMemo(() => ({ provider, contract, onBase }), [provider, contract, onBase]);
+  const [snapshot, setSnapshot] = useState<{
+    context: typeof readContext;
+    data: { minted: number; supply: number; open: boolean; priceWei: bigint } | null;
+    error: string | null;
+  } | null>(null);
+  const current = snapshot?.context === readContext ? snapshot : null;
+  const minted = current?.data?.minted ?? null;
+  const supply = current?.data?.supply ?? null;
+  const open = current?.data?.open ?? null;
+  const priceWei = current?.data?.priceWei ?? BigInt(0);
+  const priceLoaded = current?.data != null;
 
   useEffect(() => {
     loadChainConfig().then(setConfig);
   }, []);
 
-  const readChain = useCallback(async () => {
-    if (!provider || !contract) return;
-    try {
-      const results = await Promise.all(
-        Object.values(READS).map((data) =>
-          provider.request({
-            method: "eth_call",
-            params: [{ to: contract, data }, "latest"],
-          }),
-        ),
-      );
-      setMinted(Number(BigInt(results[0] as string)));
-      setSupply(Number(BigInt(results[1] as string)));
-      setOpen(BigInt(results[2] as string) === BigInt(1));
-      setPriceWei(BigInt(results[3] as string));
-      setPriceLoaded(true);
-    } catch {
-      // Contract not deployed on this network yet.
-    }
-  }, [provider, contract]);
-
   useEffect(() => {
-    // Deferred by one tick so the chain read never commits state synchronously
-    // inside the effect body; cancelled if the wallet or contract changes first.
-    const id = window.setTimeout(() => void readChain(), 0);
-    return () => window.clearTimeout(id);
-  }, [readChain]);
+    const { provider, contract, onBase } = readContext;
+    if (!provider || !contract || !onBase) return;
+    let active = true;
+    const id = window.setTimeout(() => {
+      setSnapshot({ context: readContext, data: null, error: null });
+      void (async () => {
+        try {
+          const results = await Promise.all(
+            Object.values(READS).map((data) =>
+              provider.request({ method: "eth_call", params: [{ to: contract, data }, "latest"] }),
+            ),
+          );
+          const data = {
+            minted: Number(BigInt(results[0] as string)),
+            supply: Number(BigInt(results[1] as string)),
+            open: BigInt(results[2] as string) === BigInt(1),
+            priceWei: BigInt(results[3] as string),
+          };
+          if (active) setSnapshot({ context: readContext, data, error: null });
+        } catch {
+          if (active) setSnapshot({ context: readContext, data: null, error: "Could not load mint details from Base. Check your wallet connection and retry." });
+        }
+      })();
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(id);
+    };
+  }, [readContext, refresh]);
 
   async function mint() {
     if (!provider || !account || !contract || !config || !priceLoaded) return;
@@ -85,7 +96,9 @@ export default function MintPage() {
         params: [{ to: contract, data: READS.mintPrice }, "latest"],
       }) as string);
       if (currentPrice !== priceWei) {
-        setPriceWei(currentPrice);
+        setSnapshot((previous) => previous?.context === readContext && previous.data
+          ? { ...previous, data: { ...previous.data, priceWei: currentPrice } }
+          : previous);
         setStatus("The mint price changed. Review the updated price before trying again.");
         return;
       }
@@ -116,7 +129,7 @@ export default function MintPage() {
       }
       setUri("");
       setStatus("Mint confirmed on Base.");
-      await readChain();
+      setRefresh((value) => value + 1);
     } catch (e) {
       const code = (e as { code?: number }).code;
       setStatus(code === 4001 ? "Request rejected in the wallet." : e instanceof Error ? e.message : "Mint failed.");
@@ -238,6 +251,10 @@ export default function MintPage() {
               Connected wallet: {account ? short(account) : "none"}.
             </p>
             {error ? <p className="mt-3 text-sm leading-6 text-body">{error}</p> : null}
+            {current?.error ? <div className="mt-3 text-sm leading-6 text-body">
+              <p role="alert">{current.error}</p>
+              <button type="button" onClick={() => setRefresh((value) => value + 1)} className="focus-ring mt-2 underline">Retry loading mint details</button>
+            </div> : null}
             {status ? <p className="mt-4 text-sm leading-6 text-paper">{status}</p> : null}
             {txHash && net ? (
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-[13px]">
