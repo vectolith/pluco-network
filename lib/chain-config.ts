@@ -83,9 +83,16 @@ export function formatEth(wei: bigint): string {
 
 export function parseEth(value: string): bigint {
   const clean = value.trim();
-  if (!clean) return BigInt(0);
-  if (!/^\\d*(\\.\\d*)?$/.test(clean)) throw new Error("Enter an ETH amount like 0.005");
+  if (!/^(?:\d+(?:\.\d{0,18})?|\.\d{1,18})$/.test(clean)) {
+    throw new Error("Enter an ETH amount with at most 18 decimal places.");
+  }
   const [whole, frac = ""] = clean.split(".");
   const padded = (frac + "0".repeat(18)).slice(0, 18);
-  return BigInt((whole || "0") + padded);
+  const wei = BigInt((whole || "0") + padded);
+  if (wei >= (BigInt(1) << BigInt(256))) throw new Error("ETH amount exceeds the contract limit.");
+  return wei;
+}
+
+export function isTokenId(value: string): boolean {
+  return /^\d+$/.test(value) && BigInt(value) < (BigInt(1) << BigInt(256));
 }

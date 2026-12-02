@@ -1,328 +1,280 @@
 "use client";
 
-/**
- * Wallet state for VECTOLITH.
- *
- * Every wallet connection goes through Reown AppKit (WalletConnect) on Base
- * mainnet: the browser extension on desktop, the mobile app by QR or deeplink.
- * There is no separate injected path, and no other chain is offered.
- */
-
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  REOWN_ID,
-  REOWN_NAME,
-  connectReown,
-  getReown,
-  disconnectReown,
-  getEmail,
-  openAccountView,
-  openEmailLogin,
-  reownConfigured,
-  setReownProjectId,
-  restoreAnyReown,
-  switchReownNetwork,
-} from "@/lib/reown";
+  accountList,
+  announcedWallet,
+  BASE_CHAIN_ID,
+  connectInjected,
+  readChainId,
+  subscribeInjected,
+  switchToBase as switchProviderToBase,
+  type InjectedProvider,
+  type WalletOption,
+} from "@/lib/injected-wallet";
 import { loadChainConfig } from "@/lib/chain-config";
-
-export const BASE_CHAIN_ID = 8453;
-export const BASE_CHAIN_HEX = "0x2105";
-
-/** Base mainnet is the only chain VECTOLITH signs in with. */
-export type Namespace = "eip155";
-
-type Eth = {
-  request: (args: { method: string; params?: unknown[] | object }) => Promise<unknown>;
-  on?: (event: string, handler: (...args: never[]) => void) => void;
-  removeListener?: (event: string, handler: (...args: never[]) => void) => void;
-};
-
-export type WalletOption = {
-  id: string;
-  name: string;
-  icon?: string;
-};
+import { connectHostedWallet, getHostedWallet, hostedSession } from "@/lib/reown";
 
 type WalletState = {
   account: string | null;
-  provider: Eth | null;
+  provider: InjectedProvider | null;
   chainId: number | null;
   connecting: boolean;
   error: string | null;
-  /** True when AppKit is configured and can be opened. */
-  hasWallet: boolean;
   onBase: boolean;
   options: WalletOption[];
   activeName: string | null;
-  /** Namespace the current session was created in. */
-  namespace: Namespace | null;
-  /** Address of an email-login account, when the user signed in with a code. */
-  email: string | null;
   connect: (id?: string) => Promise<void>;
-  /** Adopt a session the Reown wallet button already established. */
-  adopt: (address: string, namespace: Namespace, label?: string) => void;
-  reportError: (message: string) => void;
-  emailSignIn: () => void;
-  manageAccount: () => void;
   disconnect: () => void;
   switchToBase: () => Promise<void>;
   switchChain: (chainId: number) => Promise<void>;
-  clearError: () => void;
 };
 
 const WalletContext = createContext<WalletState | null>(null);
-const STORAGE_KEY = "vectolith.wallet";
-const NAME_KEY = "vectolith.wallet.name";
+const STORAGE_KEY = "pluco.injected-wallet";
 
-/** AppKit is the only wallet path, so it is the only option. */
-const OPTIONS: WalletOption[] = [{ id: REOWN_ID, name: REOWN_NAME }];
+function storedWallet(): string | null {
+  try { return window.localStorage.getItem(STORAGE_KEY); } catch { return null; }
+}
+
+function storeWallet(rdns: string | null) {
+  try {
+    if (rdns) window.localStorage.setItem(STORAGE_KEY, rdns);
+    else window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // A wallet can still be connected when browser storage is unavailable.
+  }
+}
+
+function legacyHostedSession(): boolean {
+  try { return window.localStorage.getItem("vectolith.wallet.name") === "WalletConnect / more wallets"; } catch { return false; }
+}
+
+function clearLegacySession() {
+  try {
+    window.localStorage.removeItem("vectolith.wallet");
+    window.localStorage.removeItem("vectolith.wallet.name");
+  } catch {
+    // The local session can still be cleared in memory.
+  }
+}
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
+  const [options, setOptions] = useState<WalletOption[]>([]);
+  const [selected, setSelected] = useState<WalletOption | null>(null);
   const [account, setAccount] = useState<string | null>(null);
-  const [provider, setProvider] = useState<Eth | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeName, setActiveName] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
-  const [namespace, setNamespace] = useState<Namespace | null>(null);
-  const [, setConfigReady] = useState(false);
+  const generation = useRef(0);
+  const restoreAttempts = useRef(new Set<InjectedProvider>());
 
-  const attach = useCallback((eth: Eth) => {
-    setProvider(eth);
-
-    const onAccounts = (accounts: string[]) => {
-      setAccount(accounts && accounts.length ? accounts[0] : null);
-      if (!accounts || !accounts.length) {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(NAME_KEY);
-      }
-    };
-    const onChain = (id: string) => setChainId(parseInt(id, 16));
-
-    eth.on?.("accountsChanged", onAccounts as never);
-    eth.on?.("chainChanged", onChain as never);
-    return () => {
-      eth.removeListener?.("accountsChanged", onAccounts as never);
-      eth.removeListener?.("chainChanged", onChain as never);
-    };
-  }, []);
-
-  const readChain = useCallback(async (eth: Eth) => {
-    try {
-      const id = (await eth.request({ method: "eth_chainId" })) as string;
-      setChainId(parseInt(id, 16));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  // A Reown project id in public/config.json takes effect without a rebuild.
   useEffect(() => {
-    if (typeof window === "undefined" || reownConfigured()) return;
+    const saved = storedWallet();
+    if (saved !== "hosted" && (saved || !legacyHostedSession())) return;
+    const currentGeneration = generation.current;
     let live = true;
-    loadChainConfig().then((config) => {
-      if (!live || !config.reownProjectId) return;
-      setReownProjectId(config.reownProjectId);
-      setConfigReady(true);
+    let unsubscribe: (() => void) | undefined;
+    void loadChainConfig().then(({ reownProjectId }) => {
+      if (!live || generation.current !== currentGeneration) return;
+      const app = getHostedWallet(reownProjectId);
+      const restore = () => {
+        const session = hostedSession(app);
+        if (!session || !live || generation.current !== currentGeneration) return;
+        void readChainId(session.provider).then((chain) => {
+          if (!live || generation.current !== currentGeneration) return;
+          setSelected({ id: "hosted", name: "WalletConnect / hosted wallet", rdns: "hosted", provider: session.provider });
+          setAccount(session.address);
+          setChainId(chain);
+          storeWallet("hosted");
+          clearLegacySession();
+        }).catch((error: unknown) => {
+          if (live && generation.current === currentGeneration) setError(error instanceof Error ? error.message : "Could not restore the hosted wallet.");
+        });
+      };
+      unsubscribe = app.subscribeAccount(restore, "eip155");
+      restore();
+    }).catch((error: unknown) => {
+      if (live) setError(error instanceof Error ? error.message : "Could not restore the hosted wallet.");
     });
     return () => {
       live = false;
+      unsubscribe?.();
     };
   }, []);
 
-  // AppKit restores its own WalletConnect session on reload. This is a sync from
-  // an external system into React, which is exactly what effects are for, so the
-  // synchronous setState calls here are intentional.
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect */
-    if (typeof window === "undefined" || !reownConfigured()) return;
-    if (localStorage.getItem(NAME_KEY) !== REOWN_NAME) return;
-    const restored = restoreAnyReown();
-    if (!restored) return;
-    setAccount(restored.address);
-    setNamespace(restored.namespace);
-    setActiveName(REOWN_NAME);
-    setEmail(getEmail());
-    if (restored.namespace === "eip155") {
-      const eth = getReown()?.getWalletProvider() as unknown as Eth | undefined;
-      if (eth) {
-        attach(eth);
-        void readChain(eth);
-      }
+    function announce(event: Event) {
+      const wallet = announcedWallet((event as CustomEvent<unknown>).detail);
+      if (!wallet) return;
+      setOptions((current) => {
+        if (current.some((item) => item.id === wallet.id || (item.id !== "legacy" && item.provider === wallet.provider))) return current;
+        return [...current.filter((item) => item.id !== "legacy" || item.provider !== wallet.provider), wallet];
+      });
     }
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [attach, readChain]);
-
-  const switchChain = useCallback(async (target: number) => {
-    await switchReownNetwork(target);
-    setChainId(target);
+    window.addEventListener("eip6963:announceProvider", announce);
+    window.dispatchEvent(new Event("eip6963:requestProvider"));
+    const timer = window.setTimeout(() => {
+      const legacy = (window as Window & { ethereum?: InjectedProvider }).ethereum;
+      if (!legacy || typeof legacy.request !== "function") return;
+      setOptions((current) => current.some((item) => item.provider === legacy)
+        ? current
+        : [...current, { id: "legacy", name: "Browser wallet", rdns: "legacy", provider: legacy }]);
+    }, 150);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("eip6963:announceProvider", announce);
+      generation.current++;
+    };
   }, []);
 
-  const switchToBase = useCallback(() => switchChain(BASE_CHAIN_ID), [switchChain]);
-
-  const connect = useCallback(async () => {
-    setError(null);
-    if (!reownConfigured()) {
-      setError("Wallet connection is not configured yet.");
-      return;
+  useEffect(() => {
+    if (selected) return;
+    const saved = storedWallet();
+    let matches = options.filter((item) => item.rdns === saved);
+    if (saved === "legacy" && !matches.length) {
+      const legacy = (window as Window & { ethereum?: InjectedProvider }).ethereum;
+      matches = options.filter((item) => item.provider === legacy);
     }
-    setConnecting(true);
-    try {
-      const { address, provider: rw } = await connectReown();
-      const eth = rw as unknown as Eth;
-      setAccount(address);
-      setNamespace("eip155");
-      setActiveName(REOWN_NAME);
-      attach(eth);
-      localStorage.setItem(STORAGE_KEY, "1");
-      localStorage.setItem(NAME_KEY, REOWN_NAME);
-      // AppKit fills the user record a moment after the account connects.
-      window.setTimeout(() => setEmail(getEmail()), 400);
-      await readChain(eth);
-      const current = parseInt((await eth.request({ method: "eth_chainId" })) as string, 16);
-      if (current !== BASE_CHAIN_ID) {
-        try {
-          await switchReownNetwork(BASE_CHAIN_ID);
-          await readChain(eth);
-        } catch {
-          setError("Connected, but the wallet is on another network. Switch it to Base.");
+    if (!saved || matches.length !== 1 || restoreAttempts.current.has(matches[0].provider)) return;
+    const wallet = matches[0];
+    restoreAttempts.current.add(wallet.provider);
+    const currentGeneration = generation.current;
+    void (async () => {
+      try {
+        const session = await connectInjected(wallet.provider, true);
+        if (!session) return;
+        if (generation.current !== currentGeneration) return;
+        setSelected(wallet);
+        setAccount(session.account);
+        setChainId(session.chainId);
+        storeWallet(wallet.rdns);
+      } catch (error) {
+        if (generation.current === currentGeneration) {
+          setError(error instanceof Error ? error.message : "Could not restore the wallet connection.");
         }
       }
-    } catch (e) {
-      const code = (e as { code?: number }).code;
-      setError(
-        code === 4001
-          ? "Wallet selection cancelled."
-          : e instanceof Error
-            ? e.message
-            : "Could not connect the wallet.",
-      );
-    } finally {
-      setConnecting(false);
-    }
-  }, [attach, readChain]);
+    })();
+  }, [options, selected]);
 
   const disconnect = useCallback(() => {
-    void disconnectReown(namespace ?? "eip155");
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(NAME_KEY);
+    generation.current++;
+    storeWallet(null);
+    clearLegacySession();
+    if (selected?.rdns === "hosted") {
+      void loadChainConfig().then(({ reownProjectId }) => getHostedWallet(reownProjectId).disconnect("eip155"))
+        .catch((error: unknown) => setError(error instanceof Error ? error.message : "Could not disconnect the hosted wallet."));
+    }
+    setSelected(null);
     setAccount(null);
-    setProvider(null);
     setChainId(null);
-    setActiveName(null);
-    setNamespace(null);
-    setEmail(null);
+    setConnecting(false);
     setError(null);
-  }, [namespace]);
+  }, [selected]);
 
-  const reportError = useCallback((message: string) => setError(message), []);
-
-  /** A session Reown established itself, from one of the wallet buttons. */
-  const adopt = useCallback(
-    (address: string, ns: Namespace, label?: string) => {
-      setError(null);
-      setAccount(address);
-      setNamespace(ns);
-      setActiveName(label ?? REOWN_NAME);
+  useEffect(() => {
+    if (!selected) return;
+    const wallet = selected.provider;
+    function accountsChanged(value: unknown) {
       try {
-        localStorage.setItem(STORAGE_KEY, "1");
-        localStorage.setItem(NAME_KEY, REOWN_NAME);
+        const accounts = accountList(value);
+        if (!accounts.length) disconnect();
+        else setAccount(accounts[0]);
       } catch {
-        /* storage blocked */
+        disconnect();
+        setError("The wallet returned an invalid account list. Reconnect to continue.");
       }
-      // AppKit fills the user record a moment after the account connects.
-      window.setTimeout(() => setEmail(getEmail()), 400);
+    }
+    function chainChanged(value: unknown) {
+      if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value)) {
+        setChainId(null);
+        setError("The wallet returned an invalid network.");
+        return;
+      }
+      setChainId(Number(BigInt(value)));
+    }
+    function providerDisconnected() {
+      disconnect();
+      setError("The wallet disconnected. Reconnect to continue.");
+    }
+    return subscribeInjected(wallet, { accounts: accountsChanged, chain: chainChanged, disconnect: providerDisconnected });
+  }, [selected, disconnect]);
 
-      const eth = getReown()?.getWalletProvider() as unknown as Eth | undefined;
-      if (!eth) return;
-      attach(eth);
-      void (async () => {
-        try {
-          const id = parseInt((await eth.request({ method: "eth_chainId" })) as string, 16);
-          setChainId(id);
-          if (id !== BASE_CHAIN_ID) {
-            await switchReownNetwork(BASE_CHAIN_ID);
-            await readChain(eth);
-          }
-        } catch {
-          /* keeps the chain it connected with */
+  const connect = useCallback(async (id?: string) => {
+    if (id === "hosted" || (!id && options.length === 0)) {
+      const currentGeneration = ++generation.current;
+      setConnecting(true);
+      setError(null);
+      try {
+        const { reownProjectId } = await loadChainConfig();
+        const session = await connectHostedWallet(reownProjectId);
+        const chain = await readChainId(session.provider);
+        if (generation.current !== currentGeneration) return;
+        setSelected({ id: "hosted", name: "WalletConnect / hosted wallet", rdns: "hosted", provider: session.provider });
+        setAccount(session.address);
+        setChainId(chain);
+        storeWallet("hosted");
+        clearLegacySession();
+      } catch (error) {
+        if (generation.current === currentGeneration) {
+          const code = (error as { code?: number } | null)?.code;
+          setError(code === 4001 ? "Wallet connection cancelled." : error instanceof Error ? error.message : "Could not connect the hosted wallet.");
         }
-      })();
-    },
-    [attach, readChain],
-  );
-
-  /**
-   * AppKit sends the code itself, but when its secure-site request fails — project
-   * without email enabled, or the origin not allowed — the form spins forever. Watch
-   * the clock and say so instead.
-   */
-  const emailSignIn = useCallback(() => {
-    setError(null);
-    if (!reownConfigured()) {
-      setError("Wallet connection is not configured yet.");
+      } finally {
+        if (generation.current === currentGeneration) setConnecting(false);
+      }
       return;
     }
-    openEmailLogin();
-    window.setTimeout(() => {
-      const appKit = getReown();
-      const connected = appKit ? Boolean(appKit.getAccount("eip155")?.isConnected) : false;
-      if (connected) return;
-      setError(
-        "Couldn't send the code. Email sign-in may not be enabled for this Reown project, or this site isn't an allowed origin in it.",
-      );
-      appKit?.close().catch(() => undefined);
-    }, 25000);
-  }, []);
+    const wallet = id ? options.find((item) => item.id === id) : options.length === 1 ? options[0] : undefined;
+    if (!wallet) {
+      setError(options.length ? "Choose a wallet from the connect menu." : "No browser wallet found. Install one or open this site in your wallet's browser.");
+      return;
+    }
+    const currentGeneration = ++generation.current;
+    setConnecting(true);
+    setError(null);
+    try {
+      const session = await connectInjected(wallet.provider);
+      if (!session) throw new Error("The wallet did not provide an account.");
+      if (generation.current !== currentGeneration) return;
+      setSelected(wallet);
+      setAccount(session.account);
+      setChainId(session.chainId);
+      storeWallet(wallet.rdns);
+      clearLegacySession();
+    } catch (error) {
+      if (generation.current === currentGeneration) {
+        const code = (error as { code?: number } | null)?.code;
+        setError(code === 4001 ? "Wallet connection cancelled." : error instanceof Error ? error.message : "Could not connect the wallet.");
+      }
+    } finally {
+      if (generation.current === currentGeneration) setConnecting(false);
+    }
+  }, [options]);
 
-  const manageAccount = useCallback(() => openAccountView(), []);
+  const switchChain = useCallback(async (target: number) => {
+    if (target !== BASE_CHAIN_ID) throw new Error("Only Base mainnet is supported.");
+    if (!selected) throw new Error("Connect a wallet first.");
+    const currentGeneration = generation.current;
+    try {
+      await switchProviderToBase(selected.provider);
+      const currentChain = await readChainId(selected.provider);
+      if (generation.current !== currentGeneration) throw new Error("Wallet connection changed. Reconnect before transacting.");
+      if (currentChain !== BASE_CHAIN_ID) throw new Error("The wallet is not on Base. No transaction was sent.");
+      setChainId(currentChain);
+      setError(null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not switch to Base.");
+      throw error;
+    }
+  }, [selected]);
 
-  const clearError = useCallback(() => setError(null), []);
-
-  const value = useMemo<WalletState>(
-    () => ({
-      account,
-      provider,
-      chainId,
-      connecting,
-      error,
-      hasWallet: reownConfigured(),
-      onBase: chainId === BASE_CHAIN_ID,
-      options: OPTIONS,
-      activeName,
-      namespace,
-      email,
-      connect,
-      adopt,
-      reportError,
-      emailSignIn,
-      manageAccount,
-      disconnect,
-      switchToBase,
-      switchChain,
-      clearError,
-    }),
-    [
-      account,
-      provider,
-      chainId,
-      connecting,
-      error,
-      activeName,
-      namespace,
-      email,
-      connect,
-      adopt,
-      reportError,
-      emailSignIn,
-      manageAccount,
-      disconnect,
-      switchToBase,
-      switchChain,
-      clearError,
-    ],
-  );
+  const switchToBase = useCallback(() => switchChain(BASE_CHAIN_ID), [switchChain]);
+  const value = useMemo<WalletState>(() => ({
+    account, provider: selected?.provider ?? null, chainId, connecting, error,
+    onBase: chainId === BASE_CHAIN_ID, options, activeName: selected?.name ?? null,
+    connect, disconnect, switchToBase, switchChain,
+  }), [account, selected, chainId, connecting, error, options, connect, disconnect, switchToBase, switchChain]);
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
@@ -333,7 +285,6 @@ export function useWallet() {
   return ctx;
 }
 
-export function shortAddress(a: string | null) {
-  if (!a) return "";
-  return a.slice(0, 6) + "…" + a.slice(-4);
+export function shortAddress(address: string | null) {
+  return address ? address.slice(0, 6) + "…" + address.slice(-4) : "";
 }

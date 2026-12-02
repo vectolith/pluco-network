@@ -5,7 +5,7 @@ import { BrowserProvider, Contract, parseEther } from "ethers";
 import { PageHero } from "@/components/page-hero";
 import { Button } from "@/components/button";
 import { useWallet } from "@/components/wallet-provider";
-import { BASE_MAINNET, loadChainConfig } from "@/lib/chain-config";
+import { BASE_MAINNET, isTokenId, loadChainConfig } from "@/lib/chain-config";
 
 const ERC721 = ["function ownerOf(uint256 tokenId) view returns(address)", "function approve(address to,uint256 tokenId)"];
 const MARKET = ["function list(address collection,uint256 tokenId,uint256 price) returns(uint256)"];
@@ -21,7 +21,7 @@ export default function SellPage() {
   async function list() {
     if (!account || !provider) { setStatus("Connect a wallet first."); return; }
     if (!/^0x[0-9a-fA-F]{40}$/.test(collection)) { setStatus("Enter a valid collection address."); return; }
-    if (!/^\\d+$/.test(tokenId) || BigInt(tokenId) <= BigInt(0)) { setStatus("Enter a valid token ID."); return; }
+    if (!isTokenId(tokenId)) { setStatus("Enter a valid token ID."); return; }
     try { if (!price.trim() || parseEther(price) <= BigInt(0)) { setStatus("Enter a price greater than zero."); return; } } catch { setStatus("Enter a valid ETH price."); return; }
     setBusy(true); setStatus("");
     try {

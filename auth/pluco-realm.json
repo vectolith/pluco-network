@@ -1,0 +1,34 @@
+{
+  "realm": "pluco",
+  "enabled": true,
+  "registrationAllowed": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "pluco-web",
+      "name": "PLUCO web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "https://vectolith.github.io/pluco-network/auth/callback/",
+        "http://localhost:3000/auth/callback/"
+      ],
+      "webOrigins": [
+        "https://vectolith.github.io",
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://vectolith.github.io/pluco-network/connect/##http://localhost:3000/connect/"
+      }
+    }
+  ]
+}

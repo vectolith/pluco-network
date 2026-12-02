@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   // Static export so the demo can be hosted on GitHub Pages.
   output: "export",
   images: { unoptimized: true },
+  serverExternalPackages: ["@base-org/account"],
   trailingSlash: true,
   basePath,
   assetPrefix: basePath || undefined,

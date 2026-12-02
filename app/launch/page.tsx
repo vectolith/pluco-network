@@ -59,7 +59,7 @@ type Artifact = { abi: unknown[]; bytecode: string };
 const TREASURY_DEFAULT = "0xcaEC37D3AdcE9a141BF5d78895cb3074Fae77AD9";
 
 export default function LaunchPage() {
-  const { account, provider, connect, switchChain, connecting } = useWallet();
+  const { account, provider, connect, switchChain, connecting, error: walletError } = useWallet();
   const [artifact, setArtifact] = useState<Artifact | null>(null);
   const chainId = BASE_MAINNET;
   const [name, setName] = useState("VECTOLITH Originals");
@@ -89,14 +89,6 @@ export default function LaunchPage() {
   // Derived rather than mirrored into state: an empty field means "use my own
   // wallet", which follows the connected account without a render loop.
   const royaltyAddress = royalty || account || "";
-
-  const preview = useMemo(() => {
-    try {
-      return parseEth(price);
-    } catch {
-      return BigInt(0);
-    }
-  }, [price]);
 
   const configSnippet = useMemo(
     () =>
@@ -145,12 +137,18 @@ export default function LaunchPage() {
     const perWalletNum = Number(perWallet);
     const fee = Number(feeBps);
     if (!name.trim() || !symbol.trim()) return setStatus("Give the collection a name and a symbol.");
-    if (!Number.isInteger(supplyNum) || supplyNum < 1 || supplyNum > 100000)
+    if (!/^\d+$/.test(supply) || !Number.isInteger(supplyNum) || supplyNum < 1 || supplyNum > 100000)
       return setStatus("Supply must be a whole number between 1 and 100000.");
-    if (perWalletNum < 0 || perWalletNum > supplyNum) return setStatus("Per-wallet limit must be between 0 and the supply.");
+    if (!/^\d+$/.test(perWallet) || !Number.isInteger(perWalletNum) || perWalletNum < 0 || perWalletNum > supplyNum) return setStatus("Per-wallet limit must be a whole number between 0 and the supply.");
     if (!isAddress(royaltyAddress)) return setStatus("Royalty receiver must be a valid address.");
     if (!isAddress(treasury)) return setStatus("Treasury must be a valid address.");
-    if (!Number.isInteger(fee) || fee < 0 || fee > 1000) return setStatus("Mint fee must be 0–1000 basis points (10% max).");
+    if (!/^\d+$/.test(feeBps) || !Number.isInteger(fee) || fee < 0 || fee > 1000) return setStatus("Mint fee must be 0–1000 basis points (10% max).");
+    let priceWei: bigint;
+    try {
+      priceWei = parseEth(price);
+    } catch (error) {
+      return setStatus(error instanceof Error ? error.message : "Enter a valid ETH price.");
+    }
 
     setBusy(true);
     try {
@@ -163,7 +161,7 @@ export default function LaunchPage() {
           name: name.trim(),
           symbol: symbol.trim().toUpperCase(),
           supply: supplyNum,
-          priceWei: preview,
+          priceWei,
           perWallet: perWalletNum,
           owner: account,
           royalty: royaltyAddress,
@@ -196,6 +194,7 @@ export default function LaunchPage() {
     if (!provider || !address) return;
     setBusy(true);
     try {
+      await switchChain(chainId);
       const data = "0xaf979f25" + hex(open ? BigInt(1) : BigInt(0));
       const hash = (await provider.request({
         method: "eth_sendTransaction",
@@ -315,10 +314,11 @@ export default function LaunchPage() {
               disabled={busy}
               className="focus-ring mt-6 w-full rounded-full bg-paper px-6 py-4 text-sm font-semibold text-ink disabled:opacity-50"
             >
-              {busy ? "Waiting for your wallet…" : account ? "Deploy collection on " + net.name : connecting ? "Connecting…" : "Log in"} 
+              {busy ? "Waiting for your wallet…" : account ? "Deploy collection on " + net.name : connecting ? "Connecting…" : "Connect wallet"}
             </button>
 
             {status ? <p className="mt-4 text-sm leading-6 text-paper">{status}</p> : null}
+            {walletError ? <p role="alert" className="mt-4 text-sm leading-6 text-gold">{walletError}</p> : null}
             {txHash ? (
               <a
                 className="link-underline mt-3 inline-block text-[13px] text-body hover:text-paper"

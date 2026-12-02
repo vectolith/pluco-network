@@ -22,7 +22,7 @@ function encodeMint(uri: string): string {
 }
 
 export default function MintPage() {
-  const { account, provider, connect, switchChain, connecting, error } = useWallet();
+  const { account, provider, connect, switchChain, switchToBase, onBase, connecting, error } = useWallet();
   const [config, setConfig] = useState<ChainConfig | null>(null);
   const [uri, setUri] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ export default function MintPage() {
   }, [readChain]);
 
   async function mint() {
-    if (!provider || !account || !contract || !config) return;
+    if (!provider || !account || !contract || !config || !priceLoaded) return;
     const target = uri.trim();
     if (!target) {
       setStatus("Add the metadata URI for this piece first.");
@@ -80,16 +80,20 @@ export default function MintPage() {
     setStatus("Confirm the transaction in your wallet…");
     try {
       await switchChain(config.chainId);
+      const currentPrice = BigInt(await provider.request({
+        method: "eth_call",
+        params: [{ to: contract, data: READS.mintPrice }, "latest"],
+      }) as string);
+      if (currentPrice !== priceWei) {
+        setPriceWei(currentPrice);
+        setStatus("The mint price changed. Review the updated price before trying again.");
+        return;
+      }
+      const transaction = { from: account, to: contract, data: encodeMint(target), value: "0x" + currentPrice.toString(16) };
+      await provider.request({ method: "eth_call", params: [transaction, "latest"] });
       const hash = (await provider.request({
         method: "eth_sendTransaction",
-        params: [
-          {
-            from: account,
-            to: contract,
-            data: encodeMint(target),
-            value: "0x" + priceWei.toString(16),
-          },
-        ],
+        params: [transaction],
       })) as string;
       setTxHash(hash);
       setStatus("Transaction submitted. Waiting for confirmation…");
@@ -195,7 +199,11 @@ export default function MintPage() {
                 disabled={connecting}
                 className="focus-ring w-full rounded-full bg-paper px-6 py-4 text-sm font-semibold text-ink disabled:opacity-50"
               >
-                {connecting ? "Connecting…" : "Log in"} 
+                {connecting ? "Connecting…" : "Connect wallet"}
+              </button>
+            ) : !onBase ? (
+              <button onClick={() => void switchToBase().catch(() => undefined)} className="focus-ring w-full rounded-full bg-paper px-6 py-4 text-sm font-semibold text-ink">
+                Switch to Base
               </button>
             ) : soldOut ? (
               <p className="text-sm text-body">Sold out. Secondary listings live on OpenSea and Rarible.</p>
@@ -212,7 +220,7 @@ export default function MintPage() {
                 </label>
                 <button
                   onClick={mint}
-                  disabled={busy || open === false || !uri.trim()}
+                  disabled={busy || !priceLoaded || open === false || !uri.trim()}
                   className="focus-ring mt-4 w-full rounded-full bg-paper px-6 py-4 text-sm font-semibold text-ink disabled:opacity-50"
                 >
                   {busy
@@ -221,13 +229,13 @@ export default function MintPage() {
                       ? "Sale not open yet"
                       : priceLoaded
                         ? "Mint for " + formatEth(priceWei) + " ETH"
-                        : "Mint a piece"}
+                        : "Loading mint price…"}
                 </button>
               </>
             )}
 
             <p className="mt-4 text-xs leading-5 text-faint">
-              Signed in as {account ? short(account) : "no wallet"}.
+              Connected wallet: {account ? short(account) : "none"}.
             </p>
             {error ? <p className="mt-3 text-sm leading-6 text-body">{error}</p> : null}
             {status ? <p className="mt-4 text-sm leading-6 text-paper">{status}</p> : null}

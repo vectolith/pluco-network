@@ -69,10 +69,10 @@ The deployed V1 marketplace is immutable and has two known settlement/control li
 ```
 app/                  Next.js routes (App Router): collections, marketplace, mint, launch, dashboard
 components/           Shared UI, including the live gallery and listing views
-lib/                  Chain config, onchain reads, Reown setup, content data
+lib/                  Chain config, onchain reads, wallet and account integrations, content data
 contracts/            Foundry project: src, test, script, deployments, vendored lib
 contracts/tools ->    compile.mjs, deploy*.mjs (solc-js and ethers path for ABI export)
-public/               Static assets and config.json (chain id, contract addresses, Reown id)
+public/               Static assets and config.json (chain id, contract addresses and wallet project ID)
 docs/                 Fees, remediation history, contract CI notes
 scripts/              deploy.sh, the Pages publish wrapper
 ```
@@ -83,12 +83,15 @@ Foundry is the canonical way to compile, test and deploy; the node scripts in
 ## Features
 
 - **Light and dark themes** driven by `prefers-color-scheme`, no toggle required and no flash on load
-- **Wallet connect** on Base mainnet only (chain 8453): MetaMask through EIP-6963 discovery plus WalletConnect for any other EVM wallet, with account change, network switch to Base and disconnect handling. No other chains are configured
+- **Wallet connection** on Base mainnet only (chain 8453): injected wallets via EIP-6963/EIP-1193, plus Reown for WalletConnect QR and hosted email/social wallets.
+- **Wallet access** via injected EIP-6963/EIP-1193 wallets or Reown WalletConnect QR and hosted email/social wallets. These wallet sessions are not a separate PLUCO user-account system.
 - **Responsive** from 360px to wide desktop, with a single shared content frame across pages
 - Editorial pages: collections, creators, marketplace, explore, mint, sell, protocol, verification, dashboard, community, brand, about, contact, legal
 - SEO: per-page titles, Open Graph and Twitter metadata, canonical URLs, `sitemap.xml` and `robots.txt`
 
 Wallet connection supports account and network management. The seller and buyer workflows include transaction simulation/preflight, approval and settlement submission, confirmation handling, and transaction-status feedback. These frontend flows do not establish independent security of the deployed contracts; see the deployment and contract review notes above.
+
+Reown provides WalletConnect QR and hosted email/social wallet access; those features remain dependent on the configured Reown project and are wallet access, not an independent PLUCO identity service. There is no separate application account server, PostgreSQL-backed user database, or verified SIWE sign-in in this static site. Disconnecting an injected wallet clears the local session but does not revoke its site permissions.
 
 ## Requirements
 
@@ -126,6 +129,7 @@ The site uses `output: "export"` in `next.config.ts`, so there is no Node server
 | `npm run dev` | Start the dev server |
 | `npm run build` | Static export into `./out` |
 | `npm run lint` | Lint |
+| `npm test` | Run frontend input and injected-wallet regression tests |
 
 ## Project structure
 

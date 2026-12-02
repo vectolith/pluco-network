@@ -7,7 +7,7 @@ const steps = [
   {
     n: "01",
     title: "Create an account",
-    copy: "Your wallet is the account. Log in with any Base wallet — no email, no password.",
+    copy: "Connect an installed wallet, scan a WalletConnect QR code, or use a hosted email or social wallet.",
   },
   {
     n: "02",
@@ -201,7 +201,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button href="/connect">Create an account</Button>
+            <Button href="/connect">Connect a wallet</Button>
             <Button href="/mint" variant="secondary">
               Mint a piece
             </Button>
