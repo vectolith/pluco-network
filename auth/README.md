@@ -1,10 +1,11 @@
 # PLUCO account identity
 
-The static website cannot run an authentication server. It can connect to an
-independently operated OpenID Connect identity service. This directory
-contains a Keycloak and PostgreSQL starting point. The account is separate
-from the connected wallet: signing in does not prove wallet ownership, link a
-wallet, or authorize marketplace transactions.
+The static website cannot run an authentication server. This directory
+contains a self-hosted Keycloak and PostgreSQL starting point, but the website
+does not currently have an account sign-in client or callback. The configured
+callback URI is reserved for a future integration and does not work yet. An
+account would be separate from a connected wallet: signing in would not prove
+wallet ownership, link a wallet, or authorize marketplace transactions.
 
 The existing Reown integration remains responsible for WalletConnect QR and
 hosted email/social wallets. Those are wallet sessions; they do not sign users
@@ -34,11 +35,12 @@ digests; do not use mutable tags in production.
 | `AUTH_ADMIN_USERNAME`, `AUTH_ADMIN_PASSWORD` | Initial administrator credentials |
 
 Start the services with `docker compose -f auth/compose.yaml up -d`. The
-included realm creates a public OIDC client for the current GitHub Pages URL
-and local development. Update the exact redirect URIs and web origins in the
-realm before using another site origin. Configure the reverse proxy to
-overwrite forwarded headers, and never expose the database or Keycloak's
-loopback port publicly.
+included realm creates a public OIDC client for the current GitHub Pages URL.
+Use a separate non-production realm with localhost redirect URIs for local
+development; do not add them to the production client. Update the exact
+redirect URIs and web origins in the realm before using another site origin.
+Configure the reverse proxy to overwrite forwarded headers, and never expose
+the database or Keycloak's loopback port publicly.
 
 Configure verified SMTP in Keycloak before enabling registration, email
 verification, and recovery. Configure each desired social provider in the
@@ -47,19 +49,13 @@ registration, verification, recovery, social sign-in, logout, and invalid
 credentials before public use. Enable MFA for administrators and restore-test
 database backups.
 
-## Build the static site
+## Website integration
 
-Set `NEXT_PUBLIC_AUTH_AUTHORITY` to the exact issuer URL, such as
-`https://identity.example/realms/pluco`, when building the site. Set
-`NEXT_PUBLIC_AUTH_CLIENT_ID` to `pluco-web` if overriding the default. For
-local development, use the local identity URL and keep the configured redirect
-origins aligned with the realm. These are public client settings, not secrets;
-never put provider credentials or administrator passwords in `NEXT_PUBLIC_*`.
-
-The static deployment must pass these public values during its build to enable
-the account button. The current GitHub Pages workflow does not pass them, so
-the published site remains unconfigured until deployment wiring is explicitly
-authorized and an identity-service URL is provided.
+The site does not currently use this server. A future integration needs a
+maintained OpenID Connect client, an authorization-code flow with PKCE, a
+working callback and public issuer/client configuration at build time. Do
+not put provider credentials or administrator passwords in `NEXT_PUBLIC_*`.
+The GitHub Pages deployment does not currently pass identity-service settings.
 
 The OpenSea profile link is only a convenience for the connected wallet. It
 does not link or authenticate an OpenSea account. Any future wallet linking

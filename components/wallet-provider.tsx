@@ -104,6 +104,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const activeGeneration = generation;
     function announce(event: Event) {
       const wallet = announcedWallet((event as CustomEvent<unknown>).detail);
       if (!wallet) return;
@@ -124,7 +125,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("eip6963:announceProvider", announce);
-      generation.current++;
+      activeGeneration.current++;
     };
   }, []);
 

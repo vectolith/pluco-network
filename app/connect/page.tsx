@@ -11,7 +11,7 @@ export default function ConnectPage() {
       <PageHero
         eyebrow="Wallet access"
         title="Connect a wallet to PLUCO."
-        body="Use an injected wallet, WalletConnect QR, or a Reown-hosted email or social wallet. This connects a wallet; it does not create a separate PLUCO user account."
+        body="Use an injected wallet, WalletConnect QR, or a Reown-hosted email or social wallet. Independent account sign-in is not yet integrated."
       />
       <section className="wrap grid gap-16 py-16 lg:grid-cols-[0.9fr_1.1fr]">
         <AuthPanel />
